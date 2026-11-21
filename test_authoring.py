@@ -1125,6 +1125,40 @@ def test_rom_format_refuses_what_a_rom_area_file_cannot_hold(tmp_path: Path) -> 
     assert not (tmp_path / "kind" / "out.are").exists()
 
 
+CHAIR = "objects:\n  chair:\n    keywords: chair\n    short: a chair\n    type: furniture\n"
+
+
+def test_an_object_names_its_construction_by_name_or_number(tmp_path: Path) -> None:
+    source = write_source(
+        tmp_path / "source",
+        {"objects.yaml": CHAIR + "    construction: Four-legged chair\n  stool:\n    keywords: stool\n"
+         "    short: a stool\n    type: furniture\n    construction: '#44263'\n"},
+    )
+
+    built = authoring.build(source, tmp_path / "out.json", output_format="json")
+
+    objects = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["objects"]
+    assert objects[str(vnum(built, "objects", "chair"))]["construction"] == "Four-legged chair"
+    assert objects[str(vnum(built, "objects", "stool"))]["construction"] == "#44263"
+
+
+def test_rom_format_refuses_a_construction(tmp_path: Path) -> None:
+    error = build_error(tmp_path, {"objects.yaml": CHAIR + "    construction: Four-legged chair\n"})
+
+    assert error.key == "objects.chair.construction"
+    assert "--format json" in error.reason
+
+
+def test_a_construction_is_text(tmp_path: Path) -> None:
+    source = write_source(tmp_path / "source", {"objects.yaml": CHAIR + "    construction: 44263\n"})
+
+    with pytest.raises(SourceError) as caught:
+        authoring.build(source, tmp_path / "out.json", output_format="json")
+
+    assert caught.value.key == "objects.chair.construction"
+    assert "expected text" in caught.value.reason
+
+
 @pytest.mark.parametrize(
     ("room", "key", "reason"),
     [
@@ -1135,6 +1169,7 @@ def test_rom_format_refuses_what_a_rom_area_file_cannot_hold(tmp_path: Path) -> 
         ("exits: {trapdoor: {to: hall, door: closed}}", "rooms.hall.exits.trapdoor.door", "unknown key"),
         ("exits: {Trap Door: hall}", "rooms.hall.exits.Trap Door", "lowercase slug"),
         ("exits: {trapdoor: {keyword: trap}}", "rooms.hall.exits.trapdoor.to", "is required"),
+        ("construction: Four-legged chair", "rooms.hall.construction", "unknown key"),
     ],
 )
 def test_error_in_an_extension(tmp_path: Path, room: str, key: str, reason: str) -> None:

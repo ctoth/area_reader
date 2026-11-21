@@ -265,6 +265,11 @@ rooms:
   an object and an exit. `kind` is a slug; `with` needs a `kind`. They appear
   under the same names on the record in the JSON. `build` does not know which
   kinds a world has: any slug is accepted.
+- **`construction`** may be written on an object. It names the construction
+  form the object is made in, one its kind offers: the form's name (`Four-legged
+  chair`) or its object number in quotes (`'#44263'`). It is text, and appears
+  under the same name on the object in the JSON. `build` does not know which
+  forms a world offers.
 - **Named exits.** An exit whose name is not one of the six directions is any
   slug. It has one side and takes `to`, `keyword`, `description` and the three
   keys above, with no door or key: what stands in its way is its kind's

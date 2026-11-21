@@ -55,7 +55,8 @@ MAX_LEVEL = 60
 
 FORMATS = ("rom", "json")
 # What a ROM area file cannot hold. A record's kind names what it is to the world that loads the area, `with`
-# gives the kind its parameters, and `properties` are set on the thing as written.
+# gives the kind its parameters, and `properties` are set on the thing as written. An object's `construction`
+# names the construction form it is made in, one its kind offers: the form's name or its #number.
 EXTENSION_KEYS = ("kind", "with", "properties")
 NAMED_EXIT_KEYS = ("to", "keyword", "description", *EXTENSION_KEYS)
 
@@ -154,6 +155,7 @@ OBJECT_KEYS = (
     "values",
     "affects",
     "extras",
+    "construction",
     *EXTENSION_KEYS,
 )
 SHOP_KEYS = ("buys", "profit_buy", "profit_sell", "hours")
@@ -302,7 +304,8 @@ def mapping(value, at):
 
 
 def extension(record, at):
-    """Return the extension keys a record writes: its kind, the kind's parameters, and plain properties."""
+    """Return the extension keys a record writes: its kind, the kind's parameters, plain properties and an
+    object's construction."""
     written = {}
     if record.get("kind") is not None:
         written["kind"] = take(record, at, "kind", slug)
@@ -312,13 +315,15 @@ def extension(record, at):
         written["with"] = take(record, at, "with", mapping)
     if record.get("properties") is not None:
         written["properties"] = take(record, at, "properties", mapping)
+    if record.get("construction") is not None:
+        written["construction"] = take(record, at, "construction", string)
     return written
 
 
 def note_extension(build, target, record, at):
     written = extension(record, at)
     if written:
-        build.extensions.append((target, written, at / next(key for key in EXTENSION_KEYS if key in written)))
+        build.extensions.append((target, written, at / next(iter(written))))
 
 
 def one_of(options, what):
@@ -1632,7 +1637,7 @@ def build(directory, output=None, sets=(), output_format="rom"):
     The rendered ROM text is parsed back with the ROM reader, and nothing is written unless the parsed area
     equals the compiled one. ``output_format`` "rom" writes that text, and refuses a source that says something a
     ROM area file cannot hold. "json" writes the parsed area as the reader prints it, with each record's
-    ``kind``, ``with`` and ``properties`` and the named exits added.
+    ``kind``, ``with``, ``properties`` and ``construction`` and the named exits added.
     """
     if output_format not in FORMATS:
         raise ValueError(f"unknown format {output_format!r}; expected one of {', '.join(FORMATS)}")
