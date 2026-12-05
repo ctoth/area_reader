@@ -568,3 +568,56 @@ ROM_LIQUIDS = {
     "rum": Liquid("amber", 151, 1, 4, 0, 2),
     "cordial": Liquid("clear", 100, 1, 5, 0, 2),
 }
+
+
+def bits(letters):
+    """Return the value of a ROM flag-letter string such as ``ABd``."""
+    return sum(flag_convert(letter) for letter in letters)
+
+
+@attributes(frozen=True)
+class Race:
+    """The flag letters src/db2.c load_mobiles() ORs into every mobile of a race."""
+
+    act = attr()
+    affected_by = attr()
+    offense = attr()
+    immune = attr()
+    resist = attr()
+    vulnerable = attr()
+    form = attr()
+    parts = attr()
+
+
+# src/const.c race_table.
+RACES = {
+    "unique": Race("", "", "", "", "", "", "", ""),
+    "human": Race("", "", "", "", "", "", "AHMV", "ABCDEFGHIJK"),
+    "elf": Race("", "J", "", "", "B", "Z", "AHMV", "ABCDEFGHIJK"),
+    "dwarf": Race("", "J", "", "", "LQ", "R", "AHMV", "ABCDEFGHIJK"),
+    "giant": Race("", "", "", "", "HI", "JP", "AHMV", "ABCDEFGHIJK"),
+    "bat": Race("", "TZ", "FH", "", "", "S", "AGV", "ACDEFHJKP"),
+    "bear": Race("", "", "DEO", "", "EI", "", "AGV", "ABCDEFHJKUV"),
+    "cat": Race("", "Z", "FH", "", "", "", "AGV", "ACDEFHJKQUV"),
+    "centipede": Race("", "Z", "", "", "FI", "E", "ABGO", "ACK"),
+    "dog": Race("", "", "H", "", "", "", "AGV", "ACDEFHJKUV"),
+    "doll": Race("", "", "", "ILMNPQR", "ES", "GHJKO", "EJMc", "ABCGHK"),
+    "dragon": Race("", "JT", "", "", "BEH", "FI", "AHZ", "ACDEFGHIJKPQUVX"),
+    "fido": Race("", "", "FR", "", "", "C", "ABGV", "ACDEFHJKQV"),
+    "fox": Race("", "Z", "FH", "", "", "", "AGV", "ACDEFHJKQV"),
+    "goblin": Race("", "J", "", "", "Q", "C", "AHMV", "ABCDEFGHIJK"),
+    "hobgoblin": Race("", "J", "", "", "LQ", "", "AHMV", "ABCDEFGHIJKY"),
+    "kobold": Race("", "J", "", "", "L", "C", "ABHMV", "ABCDEFGHIJKQ"),
+    "lizard": Race("", "", "", "", "L", "I", "AGXc", "ACDEFHKQV"),
+    "modron": Race("", "J", "QR", "BMNPQ", "HIK", "", "H", "ABCGHJK"),
+    "orc": Race("", "J", "", "", "Q", "S", "AHMV", "ABCDEFGHIJK"),
+    "pig": Race("", "", "", "", "", "", "AGV", "ACDEFHJK"),
+    "rabbit": Race("", "", "FH", "", "", "", "AGV", "ACDEFHJK"),
+    "school monster": Race("U", "", "", "AB", "", "C", "AMV", "ABCDEFHJKQU"),
+    "snake": Race("", "", "", "", "L", "I", "AGXYc", "ADEFKLQVX"),
+    "song bird": Race("", "T", "FH", "", "", "", "AGW", "ACDEFHKP"),
+    "troll": Race("", "FJc", "D", "", "BE", "HK", "ABHMV", "ABCDEFGHIJKUV"),
+    "water fowl": Race("", "Tb", "", "", "R", "", "AGW", "ACDEFHKP"),
+    "wolf": Race("", "Z", "FH", "", "", "", "AGV", "ACDEFJKQV"),
+    "wyvern": Race("", "DFT", "CFH", "L", "", "S", "ABGZ", "ACDEFHJKQVX"),
+}

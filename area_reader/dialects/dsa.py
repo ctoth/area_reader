@@ -76,6 +76,9 @@ def read_keyed_lines(reader):
 
 @attributes
 class DsaMob(area_reader.dialects.rom.RomMob):
+    # The ROM 2.4b6 race_table is not merged into DSA mobiles; they are kept as their files write them.
+    MERGES_ROM_RACES = False
+
     trailer_text = area_reader.schema.field(default="", type=str, native=NativeField(30, native_tilde_string))
     keyed = area_reader.schema.field(
         default=Factory(list), type=list[DsaKeyedLine], native=NativeField(31, native_keyed_block)

@@ -13,6 +13,7 @@ from area_reader.authoring.builder import (
     MISSING,
     NO_KEY,
     NO_LIMIT,
+    REMOVABLE,
     UNREPRESENTABLE,
     VALUE_FORMS,
     Build,
@@ -471,6 +472,15 @@ def mob_source(state, mob, shop, special, written):
     if mob.group is None or mob.shielded_by is not None:
         raise SourceError(f"mob {mob.vnum}", "", "the ROM 2.3 and ROT mobile layouts cannot be written as area source")
     race = tables.RACES.get(mob.race)
+    # The race's own act through vulnerable flags are left out: building ORs them back in (load_mobiles does).
+    # Race flags the mob lacks go under `remove`, as the area file's "F" lines said.
+    defaults = mob.race_defaults()
+    own = {field: int(getattr(mob, field)) & ~value for field, value in defaults.items()}
+    removed = {
+        key: flag_names(defaults[field] & ~int(getattr(mob, field)), table)
+        for key, field, table in REMOVABLE
+        if defaults[field] & ~int(getattr(mob, field))
+    }
     position = (
         mob.start_pos if mob.start_pos == mob.default_pos else FlowMap(start=mob.start_pos, default=mob.default_pos)
     )
@@ -486,12 +496,13 @@ def mob_source(state, mob, shop, special, written):
             "level": mob.level,
             "alignment": mob.alignment or None,
             "sex": None if mob.sex == "none" else mob.sex,
-            "act": flag_names(mob.act & ~ROM_ACT_TYPES.IS_NPC, tables.ACT_FLAGS) or None,
-            "affected_by": flag_names(mob.affected_by, tables.AFFECT_FLAGS) or None,
-            "offense": flag_names(mob.off_flags, tables.OFF_FLAGS) or None,
-            "immune": flag_names(mob.imm_flags, tables.IMM_FLAGS) or None,
-            "resist": flag_names(mob.res_flags, tables.IMM_FLAGS) or None,
-            "vulnerable": flag_names(mob.vuln_flags, tables.IMM_FLAGS) or None,
+            "act": flag_names(own["act"] & ~ROM_ACT_TYPES.IS_NPC, tables.ACT_FLAGS) or None,
+            "affected_by": flag_names(own["affected_by"], tables.AFFECT_FLAGS) or None,
+            "offense": flag_names(own["off_flags"], tables.OFF_FLAGS) or None,
+            "immune": flag_names(own["imm_flags"], tables.IMM_FLAGS) or None,
+            "resist": flag_names(own["res_flags"], tables.IMM_FLAGS) or None,
+            "vulnerable": flag_names(own["vuln_flags"], tables.IMM_FLAGS) or None,
+            "remove": removed or None,
             "position": None if position == "stand" else position,
             "size": None if mob.size == "medium" else mob.size,
             "material": None if mob.material == "0" else mob.material,

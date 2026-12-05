@@ -38,6 +38,12 @@ Every reader exposes the same shape: construct it with a path, call
 RomArea(name='Midgaard', metadata='{ All } Diku    Midgaard', original_filename='midgaard.are', first_vnum=3000, last_vnum=3399, ... )
 ```
 
+A ROM 2.4 mobile is read as ROM loads it (`src/db2.c` `load_mobiles`): its
+race's `race_table` flags are added to its act, affect, offense, immune,
+resist, vulnerable, form and parts flags, and then its `F` lines take flags
+away. Writing it back puts `F` lines under it for any race flags it lacks.
+ROM 2.3, ROT and DSA mobiles keep the flags their files write.
+
 ROM, Merc, SMAUG, and SWR/FUSS areas can be rendered to a canonical native form or written directly:
 
 ```python
@@ -223,9 +229,12 @@ objects:
   mob. Omitted `hit`, `damage` and `ac` are the values recommended for the
   level in ROM's builder guide (Rom2.4.doc, Appendix A, with its adjustments
   for the four class flags); omitted `mana` is the median of the stock mobiles
-  of that level; omitted `form` and `parts` are the race's. `--show-defaults`
-  prints each filled value. In program code `@room:id`, `@mob:id` and
-  `@object:id` become vnums.
+  of that level; omitted `form` and `parts` are the race's. As ROM loads a
+  mob, its race's `act`, `affected_by`, `offense`, `immune`, `resist` and
+  `vulnerable` flags are added to the ones written; `remove` takes race flags
+  away again (`remove: {resist: [fire]}`), as an area file's `F` lines do.
+  `--show-defaults` prints each filled value. In program code `@room:id`,
+  `@mob:id` and `@object:id` become vnums.
 - **Objects.** Each item type with meaningful values has a named form
   (`weapon`, `armor`, `container`, `drink`, `fountain`, `food`, `light`,
   `money`, `potion`, `pill`, `scroll`, `wand`, `staff`, `portal`, `furniture`);

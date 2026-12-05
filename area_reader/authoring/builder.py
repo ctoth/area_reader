@@ -121,6 +121,7 @@ MOB_KEYS = (
     "immune",
     "resist",
     "vulnerable",
+    "remove",
     "position",
     "size",
     "material",
@@ -358,6 +359,24 @@ def flags(table):
         return total
 
     return convert
+
+
+# A mob's `remove` keys: the race flags it does not have, as ROM area files say with "F" lines; the field
+# each names and that field's flag names.
+REMOVABLE = (
+    ("act", "act", tables.ACT_FLAGS),
+    ("affected_by", "affected_by", tables.AFFECT_FLAGS),
+    ("offense", "off_flags", tables.OFF_FLAGS),
+    ("immune", "imm_flags", tables.IMM_FLAGS),
+    ("resist", "res_flags", tables.IMM_FLAGS),
+    ("vulnerable", "vuln_flags", tables.IMM_FLAGS),
+)
+
+
+def removals(value, at):
+    """A mob's `remove` mapping as the bits it takes off each field, by RomMob field name."""
+    known_keys(value, at, tuple(key for key, _field, _table in REMOVABLE))
+    return {field: take(value, at, key, flags(table), 0) for key, field, table in REMOVABLE}
 
 
 def flag_names(value, table):
@@ -777,7 +796,15 @@ def compile_mob(build, identifier, record, at):
     known_keys(record, at, MOB_KEYS)
     race = take(record, at, "race", one_of(tuple(tables.RACES), "race"))
     level = take(record, at, "level", integer)
-    act = take(record, at, "act", flags(tables.ACT_FLAGS), 0) | ROM_ACT_TYPES.IS_NPC
+    # The mobile as ROM loads it (src/db2.c load_mobiles): act through vulnerable get the race's flags too, less
+    # those `remove` names (ROM's "F" lines); a written form or parts is the mobile's own, the race's when omitted.
+    race_flags = RomMob.race_defaults_for(race, None, 0)
+    removed = take(record, at, "remove", removals, {})
+
+    def with_race(key, field, table):
+        return (take(record, at, key, flags(table), 0) | race_flags[field]) & ~removed.get(field, 0)
+
+    act = with_race("act", "act", tables.ACT_FLAGS) | ROM_ACT_TYPES.IS_NPC
     hit, armor, damage = recommended(level, act)
     mana = tables.STOCK_MANA_BY_LEVEL[min(max(level, 1), MAX_LEVEL)]
 
@@ -796,7 +823,7 @@ def compile_mob(build, identifier, record, at):
         description=take(record, at, "description", paragraph, ""),
         race=race,
         act=act,
-        affected_by=take(record, at, "affected_by", flags(tables.AFFECT_FLAGS), 0),
+        affected_by=with_race("affected_by", "affected_by", tables.AFFECT_FLAGS),
         alignment=take(record, at, "alignment", integer, 0),
         group=take(record, at, "group", integer, 0),
         level=level,
@@ -813,10 +840,10 @@ def compile_mob(build, identifier, record, at):
         ac=armor_class(
             take(record, at, "ac", lambda value, where: value, default("ac", armor_default, appendix)), at / "ac"
         ),
-        off_flags=take(record, at, "offense", flags(tables.OFF_FLAGS), 0),
-        imm_flags=take(record, at, "immune", flags(tables.IMM_FLAGS), 0),
-        res_flags=take(record, at, "resist", flags(tables.IMM_FLAGS), 0),
-        vuln_flags=take(record, at, "vulnerable", flags(tables.IMM_FLAGS), 0),
+        off_flags=with_race("offense", "off_flags", tables.OFF_FLAGS),
+        imm_flags=with_race("immune", "imm_flags", tables.IMM_FLAGS),
+        res_flags=with_race("resist", "res_flags", tables.IMM_FLAGS),
+        vuln_flags=with_race("vulnerable", "vuln_flags", tables.IMM_FLAGS),
         start_pos=start,
         default_pos=default_position,
         sex=take(record, at, "sex", one_of(tables.SEXES, "sex"), "none"),
@@ -1376,7 +1403,9 @@ def objective(entry, at, roles):
         args = take(entry, at, "args", a_list, [])
         state = written["state"]
         if state != "level" and (not args or not isinstance(args[0], str) or args[0] not in roles):
-            raise (at / "args").error(f"the first argument of `{written['state']}` names a role: one of {sorted(roles)}")
+            raise (at / "args").error(
+                f"the first argument of `{written['state']}` names a role: one of {sorted(roles)}"
+            )
         if state in ("at", "near") and len(args) != 1:
             raise (at / "args").error("this state takes exactly one role")
         if state == "holds":
@@ -1417,9 +1446,9 @@ def stage_order(stages, at):
     done = set()
     while len(done) < len(stages):
         ready = [
-            stage["name"] for stage in stages
-            if stage["name"] not in done
-            and len(set(stage["after"]) & done) >= stage.get("needs", len(stage["after"]))
+            stage["name"]
+            for stage in stages
+            if stage["name"] not in done and len(set(stage["after"]) & done) >= stage.get("needs", len(stage["after"]))
         ]
         if not ready:
             waiting = [stage["name"] for stage in stages if stage["name"] not in done]

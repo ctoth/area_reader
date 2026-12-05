@@ -832,6 +832,23 @@ def test_ids_of_another_source_area_are_referenced_by_its_directory_name(tmp_pat
 RAT = "mobs:\n  rat:\n    keywords: rat\n    short: a rat\n    long: A rat.\n    race: unique\n    level: 1\n"
 
 
+def test_mob_gets_its_race_flags_less_remove(tmp_path: Path) -> None:
+    """ROM ORs the race's flags into a mobile; `remove` takes some off, as draconia.are's "F res H" does."""
+    dragon = RAT.replace("race: unique", "race: dragon") + "    resist: [poison]\n    remove: {resist: [fire]}\n"
+    source = write_source(tmp_path / "source", {"mobs.yaml": dragon})
+
+    built = authoring.build(source, tmp_path / "out.are")
+    mob = built.area.mobs[100]
+
+    race = tables.RACES["dragon"]
+    assert int(mob.res_flags) == (tables.bits(race.resist) | tables.IMM_FLAGS["poison"]) & ~tables.IMM_FLAGS["fire"]
+    assert int(mob.parts) == tables.bits(race.parts)
+    reparsed = area_reader.dialects.rom.RomAreaFile(tmp_path / "out.are")
+    reparsed.load_sections()
+    assert reparsed.area.mobs[100] == mob
+    assert authoring.unbuild(reparsed.area)["mobs.yaml"].count("remove") == 1
+
+
 def test_included_file_is_merged(tmp_path: Path) -> None:
     authoring.write_files(tmp_path / "shared", {"mobs.yaml": RAT})
     source = write_source(

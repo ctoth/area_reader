@@ -16,8 +16,10 @@ from area_reader.constants import (
     IMM_FLAGS,
     OFFENSE,
     PARTS,
+    RACES,
     ROM_ACT_TYPES,
     WEAR_FLAGS,
+    bits,
     remove_bit,
 )
 from area_reader.native import NativeField, NativeSection, NativeWriteError, render_document
@@ -151,6 +153,47 @@ def native_shielded_by_prefix(owner):
 
 def native_shielded_line_suffix(owner):
     return "\n" if owner.shielded_by is None else " "
+
+
+# The mobile fields src/db2.c load_mobiles ORs race_table into, the race_table column each takes, and the word
+# an "F" line names it by (load_mobiles matches the word with str_prefix).
+RACE_FLAG_FIELDS = (
+    ("act", "act", "act"),
+    ("affected_by", "affected_by", "aff"),
+    ("off_flags", "offense", "off"),
+    ("imm_flags", "immune", "imm"),
+    ("res_flags", "resist", "res"),
+    ("vuln_flags", "vulnerable", "vul"),
+    ("form", "form", "for"),
+    ("parts", "parts", "par"),
+)
+
+
+def rom_race(name):
+    """src/handler.c race_lookup: the first race_table entry whose name begins with NAME, ignoring case.
+
+    A name matching none, or an empty one, is race 0, ``unique``, which adds no flags.
+    """
+    lowered = name.lower()
+    for race_name, race in RACES.items():
+        if lowered and race_name.startswith(lowered):
+            return race
+    return RACES["unique"]
+
+
+def native_race_removals(owner):
+    """End the material line, then one "F" line per field for the race_table bits this mobile lacks.
+
+    load_mobiles ORs the race's flags into every field before it reads "F" lines, so a mobile without some of
+    its race's bits needs those lines to load back as it is.
+    """
+    defaults = owner.race_defaults()
+    lines = []
+    for field, _column, word in RACE_FLAG_FIELDS:
+        missing = defaults.get(field, 0) & ~int(getattr(owner, field))
+        if missing:
+            lines.append(f"F {word} {missing}\n")
+    return "\n" + "".join(lines)
 
 
 def tokens_left_on_line(reader):
@@ -487,10 +530,31 @@ class RomMob(RomCharacter):
     form = area_reader.schema.field(default=0, type=FORMS, converter=FORMS, native=NativeField(25, native_flag))
     parts = area_reader.schema.field(default=0, type=PARTS, converter=PARTS, native=NativeField(26, native_flag))
     size = area_reader.schema.field(default=None, type=area_reader.values.Word, native=NativeField(27, native_word))
-    material = area_reader.schema.field(default="", type=str, native=NativeField(28, native_word))
+    material = area_reader.schema.field(
+        default="", type=str, native=NativeField(28, native_word, suffix=native_race_removals)
+    )
     mprogs = area_reader.schema.field(
         default=Factory(list), type=list[RomMobprog] | None, native=NativeField(29, native_records)
     )
+
+    # Whether the ROM 2.4b6 race_table is merged into this dialect's mobiles; a dialect built on this one whose
+    # loader is not ROM 2.4b6's turns it off.
+    MERGES_ROM_RACES = True
+
+    @classmethod
+    def race_defaults_for(cls, race, shielded_by, group):
+        """The race_table flags src/db2.c load_mobiles ORs into a ROM 2.4 mobile of RACE, by field name.
+
+        Empty for the ROT layout (a shielded_by word), the ROM 2.3 layout (an "S" group) and dialects that turn
+        MERGES_ROM_RACES off: the table is ROM 2.4b6's, and those mobiles are kept as their files write them.
+        """
+        if not cls.MERGES_ROM_RACES or shielded_by is not None or group is None:
+            return {}
+        entry = rom_race(race)
+        return {field: bits(getattr(entry, column)) for field, column, _word in RACE_FLAG_FIELDS}
+
+    def race_defaults(self):
+        return self.race_defaults_for(self.race, self.shielded_by, self.group)
 
     @classmethod
     def read(cls, reader, vnum, **kwargs):
@@ -529,6 +593,17 @@ class RomMob(RomCharacter):
         parts = reader.read_flag()
         size = reader.read_word()
         material = reader.read_word()
+        # The mobile as ROM loads it: its race's flags ORed in (src/db2.c load_mobiles), then "F" lines remove.
+        defaults = cls.race_defaults_for(race, shielded_by, group)
+        if defaults:
+            act |= defaults["act"]
+            affected_by |= defaults["affected_by"]
+            off_flags |= defaults["off_flags"]
+            imm_flags |= defaults["imm_flags"]
+            res_flags |= defaults["res_flags"]
+            vuln_flags |= defaults["vuln_flags"]
+            form |= defaults["form"]
+            parts |= defaults["parts"]
         mprogs = []
         while True:
             letter = reader.read_letter()

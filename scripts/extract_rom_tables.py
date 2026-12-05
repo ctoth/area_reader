@@ -1,6 +1,6 @@
 """Print the race and skill-name tables of a ROM 2.4 source tree as Python literals.
 
-The output is pasted into ``area_reader/authoring/tables.py`` (``RACES`` and ``SKILLS``), so those tables are
+The output is pasted into ``area_reader/constants.py`` (``RACES``) and ``area_reader/authoring/tables.py`` (``SKILLS``), so those tables are
 copies of ``src/const.c`` rather than recollections of it.
 
     python scripts/extract_rom_tables.py C:\\Users\\Q\\src\\Rom24b6
