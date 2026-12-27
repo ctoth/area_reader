@@ -1,0 +1,3 @@
+inherit "/std/base";
+
+void set_weight(int weight) {}

@@ -144,9 +144,12 @@ def compare(operator, left, right):
     if isinstance(left, str) is not isinstance(right, str) or isinstance(left, (list, LpcMapping)):
         raise NotConstant
     return int(
-        {"<": lambda: left < right, "<=": lambda: left <= right, ">": lambda: left > right, ">=": lambda: left >= right}[
-            operator
-        ]()
+        {
+            "<": lambda: left < right,
+            "<=": lambda: left <= right,
+            ">": lambda: left > right,
+            ">=": lambda: left >= right,
+        }[operator]()
     )
 
 
@@ -234,7 +237,7 @@ class Evaluator:
 
     # Statements
 
-    def execute(self, node, program):  # noqa: C901, PLR0912 - one branch per statement form
+    def execute(self, node, program):
         """Run a statement. Return ``True`` when nothing after it can run."""
         kind = node.kind
         if kind == "block":
@@ -336,7 +339,7 @@ class Evaluator:
 
     # Effects of expressions
 
-    def effect(self, node, program, statement):  # noqa: C901, PLR0912 - one branch per expression form
+    def effect(self, node, program, statement):
         """Record the calls an expression makes and the variables it sets."""
         kind = node.kind
         if kind == "group":
@@ -472,7 +475,7 @@ class Evaluator:
         except NotConstant:
             return LpcExpression(program.code(node))
 
-    def constant(self, node, program):  # noqa: C901, PLR0911, PLR0912 - one branch per expression form
+    def constant(self, node, program):
         kind = node.kind
         if kind in (lexer.STRING, "constant"):
             return node[0]
@@ -618,9 +621,7 @@ def assigned_names(node):
     names = set()
     for part in nodes_in(node):
         target = None
-        if part.kind in ("assign", "postfix"):
-            target = part[1]
-        elif part.kind == "unary" and part[0] in ("++", "--", "ref"):
+        if part.kind in ("assign", "postfix") or part.kind == "unary" and part[0] in ("++", "--", "ref"):
             target = part[1]
         elif part.kind == "declare":
             names.update(name for _type, name, _value in part[0])

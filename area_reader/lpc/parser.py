@@ -338,7 +338,7 @@ class Parser:
                 break
         return self.node("declare", first, tuple(variables))
 
-    def statement(self):  # noqa: C901, PLR0911 - one branch per statement form
+    def statement(self):
         first = self.index
         if self.at("{"):
             return self.block()
@@ -562,7 +562,7 @@ class Parser:
                 break
         return tuple(values)
 
-    def primary(self):  # noqa: C901, PLR0911, PLR0912 - one branch per primary form
+    def primary(self):
         first = self.index
         token = self.token
         if token.kind in (lexer.STRING, lexer.TEMPLATE):

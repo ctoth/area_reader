@@ -192,7 +192,7 @@ class Preprocessor:
     def _problem(self, message, filename, line):
         self.problems.append(f"{filename}:{line}: {message}")
 
-    def _scan(self, text, filename, *, main=False, first_line=1):  # noqa: C901 - one branch per lexical form
+    def _scan(self, text, filename, *, main=False, first_line=1):
         index = 0
         line = first_line
         size = len(text)

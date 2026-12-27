@@ -1,0 +1,8 @@
+inherit ROOM;
+
+void create() {
+  ::create();
+  set_short("the market");
+  set_long("Stalls stand in rows.");
+  set_exits(([ "south" : "/domains/harbor/quay" ]));
+}

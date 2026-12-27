@@ -15,7 +15,6 @@ from pathlib import Path
 from attr import Factory, attr, attributes
 
 import area_reader.serialization
-from area_reader.lpc import lexer
 from area_reader.lpc.evaluate import ARRIVAL, Evaluator, LpcExpression, LpcMapping
 from area_reader.lpc.lexer import LpcSyntaxError, quote
 from area_reader.lpc.mudlib import SOURCE_SUFFIXES, Mudlib, decode, object_name
@@ -351,7 +350,7 @@ def setter_of(call):
     """Return the ``Setter`` a recorded call is, and the index of its first value argument."""
     if call.receiver is not None:
         return None
-    if call.name == "set" and len(call.arguments) == 2 and isinstance(call.arguments[0], str):  # noqa: PLR2004
+    if call.name == "set" and len(call.arguments) == 2 and isinstance(call.arguments[0], str):
         key, _slash, entry = call.arguments[0].partition("/")
         if key not in KEYED:
             return None
@@ -583,7 +582,7 @@ class Reader:
                 argument = 0
             here.append(Site(call, found, values, argument, own))
             used[id(call)] = call
-            if found.slot == "name" and len(call.arguments) == 2 and "ids" in slots:  # noqa: PLR2004
+            if found.slot == "name" and len(call.arguments) == 2 and "ids" in slots:
                 ids = call.arguments[1]  # ES2: set_name("a waiter", ({ "waiter" }))
                 names = flat_strings([ids])
                 if names is not None:
@@ -596,7 +595,7 @@ class Reader:
                 setattr(model, slots[slot], values[-1])
         return [call for call in setup if id(call) not in used and call.program is program]
 
-    def values(self, found, arguments, file):  # noqa: C901, PLR0911, PLR0912 - one branch per slot and mode
+    def values(self, found, arguments, file):
         """Return what a setter call adds to its slot, or ``None`` when it is not shaped like one."""
         if found.key is not None:
             entry = arguments[0].partition("/")[2]
@@ -813,7 +812,7 @@ class Writer:
 
     # Lists of whole statements
 
-    def _write_list(self, text, old, new, spans, render, place, gap="\n"):  # noqa: PLR0913
+    def _write_list(self, text, old, new, spans, render, place, gap="\n"):
         """Replace, remove and add statements. ``place`` adds them when nothing stands before."""
         matcher = SequenceMatcher(None, [repr(item) for item in old], [repr(item) for item in new], autojunk=False)
         for operation, low, high, new_low, new_high in reversed(matcher.get_opcodes()):

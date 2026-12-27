@@ -1,0 +1,10 @@
+inherit ITEM;
+
+void create() {
+  ::create();
+  set_name("knife");
+  set_id(({ "knife" }));
+  set_short("a gutting knife");
+  set_long("It smells of fish.");
+  set_weight(3);
+}

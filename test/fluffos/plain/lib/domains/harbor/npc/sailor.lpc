@@ -1,0 +1,10 @@
+inherit MONSTER;
+
+void create() {
+  ::create();
+  set_name("sailor");
+  set_id(({ "sailor", "man" }));
+  set_short("a sailor");
+  set_long("The sailor squints.");
+  set_level(4);
+}
