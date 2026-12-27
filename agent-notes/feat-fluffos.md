@@ -22,9 +22,9 @@ Plan: "Plase plan, implement, pr and merge full FluffOS support"
 - [x] Lexer and preprocessor, `area_reader/lpc/lexer.py`, as `src/compiler/internal/lexer.l` scans. `python corpus.py ~/src/fluffos-xkx100/d`. Done when real mudlibs tokenize | Evidence: 8973 XKX files, 0 failures.
 - [x] Parser for all of `grammar.y`, `area_reader/lpc/parser.py`. `python corpus.py ~/src/<mudlib>`. Done when the only refused files are broken LPC | Evidence: Lima 2 of 1095 and Nightmare 3 2 of 822, each a broken file.
 - [x] Evaluator for `create()`/`setup()`/`reset()`, `area_reader/lpc/evaluate.py`; reader, models and writer, `area_reader/dialects/fluffos.py`. `python areas.py <area>`. Done when four mudlib families read and write back byte for byte | Evidence: Praxis, Residuum, Baihuagu, Lima std, 0 files differ.
-- [ ] Include paths and speed. `python prof.py ~/src/fluffos-lima/lib/domains/std/attic`. Done when Residuum's exits resolve and Lima std reads in a few seconds.
-- [ ] Edits read back the same in every family. `python edits.py`. Done when changing each field of real objects either round-trips or raises NativeWriteError, with no other error.
-- [ ] Compare with the driver. `docker run ghcr.io/fluffos/fluffos:master lpcc --tokens --json`. Done when token streams of real files match and written files compile.
+- [x] Include paths and speed. `python prof.py ~/src/fluffos-lima/lib/domains/std/attic`. Done when Residuum's exits resolve and Lima std reads in a few seconds. | Evidence: 369 of 373 Residuum exits lead to a file of the mudlib; Lima std reads in 2 s.
+- [x] Edits read back the same in every family. `python edits.py`. Done when changing each field of real objects either round-trips or raises NativeWriteError, with no other error. | Evidence: 25 objects in each of 5 areas, every field: no other error.
+- [x] Compare with the driver. `docker run ghcr.io/fluffos/fluffos:master lpcc --tokens --json`. Done when token streams of real files match and written files compile. | Evidence: 49 of 50 Nightmare 3 and 27 of 27 Dead Souls token streams equal (the other file has a stray `#`, which the driver calls an invalid token too); 353 and 233 edited objects compiled with no new failure. Lima does not boot on the stock image.
 - [ ] CLI `--type fluffos` and detection, `area_reader/cli.py`, exports, README. `uv run --frozen --extra test pytest test_cli.py`. Done when files and directories are detected.
 - [ ] Tests with real mudlib files, `test_fluffos.py`, `test_lpc.py`. `uv run --frozen --extra test pytest test_fluffos.py test_lpc.py`. Done when green.
 - [ ] Push, open the PR, `gh pr checks <n> --watch`. Done when CI is green on 3.10 to 3.13.
@@ -45,6 +45,12 @@ Plan: "Plase plan, implement, pr and merge full FluffOS support"
   CoffeeMud, FluffOS areas are not covered by them.
 - Not covered: `.o` save files (saved state, not area source) and rooms a
   daemon makes at run time (`compile_object`), which have no file.
+
+- The writer adds a setter only when something the object inherits defines it
+  (`Mudlib.declares`): Nightmare 3 has `set_items` for rooms alone, and the driver
+  refused the monsters it was added to.
+- Doors are programs: Dead Souls `SetShort(side, text)` on a door is another
+  function than an item's `SetShort(text)`. Programs keep their setup calls.
 
 ## Surprises
 

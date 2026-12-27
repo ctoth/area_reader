@@ -31,7 +31,7 @@ KIND_WORDS = (
         OBJECT,
         frozenset(
             {"object", "obj", "ob", "item", "weapon", "armour", "armor", "storage", "container", "food", "drink",
-             "meal", "book", "ammo", "door", "equip", "clothing", "cloth", "furniture", "fluid", "light", "key"}
+             "meal", "book", "ammo", "equip", "clothing", "cloth", "furniture", "fluid", "light", "key"}
         ),
     ),
 )  # fmt: skip
@@ -135,10 +135,11 @@ class FluffosItem(FluffosThing):
 
 @attributes
 class FluffosProgram:
-    """A file that is neither a room, a monster nor an item: a daemon, a command, a shared base."""
+    """A file that is neither a room, a monster nor an item: a door, a daemon, a command, a shared base."""
 
     file = attr()
     inherits = attr(default=Factory(list))
+    calls = attr(default=Factory(list))
     functions = attr(default=Factory(list))
 
     @property
@@ -244,6 +245,8 @@ class Family:
     function = attr(default="create")
     before = attr(default="::create();")
     after = attr(default="")
+    elsewhere = attr(default=Factory(dict))
+    """The setters that are different, or missing (``None``), for what is not a room."""
 
 
 FAMILIES = {
@@ -323,6 +326,7 @@ FAMILIES = {
         "create",
         "",
         "setup();",
+        {"details": None, "spawns": setter("spawns", ENTRY, "carry_object")},
     ),
 }
 """How each mudlib family writes what a file does not say yet."""
@@ -542,11 +546,10 @@ class Reader:
         ]
         model = MODELS[found](file, inherits=inherits, functions=functions)
         sites = {}
-        rest = []
+        rest = self._fill(model, setup, file, sites, program)
+        model.calls = [LpcCall(call.name, call.arguments, call.receiver, call.condition) for call in rest]
         if found != PROGRAM:
-            rest = self._fill(model, setup, file, sites, program)
             model.spawns.extend(self._arrivals(arrivals, file))
-            model.calls = [LpcCall(call.name, call.arguments, call.receiver, call.condition) for call in rest]
         return Reading(model, found, text, program, evaluator, sites, rest, family_of(setup))
 
     def _leads_somewhere(self, call, file):
@@ -810,8 +813,8 @@ class Writer:
 
     # Lists of whole statements
 
-    def _write_list(self, text, old, new, spans, render, place):
-        """Replace, remove and add statements. ``place`` is where to add when nothing stands before."""
+    def _write_list(self, text, old, new, spans, render, place, gap="\n"):  # noqa: PLR0913
+        """Replace, remove and add statements. ``place`` adds them when nothing stands before."""
         matcher = SequenceMatcher(None, [repr(item) for item in old], [repr(item) for item in new], autojunk=False)
         for operation, low, high, new_low, new_high in reversed(matcher.get_opcodes()):
             if operation == "equal":
@@ -827,7 +830,7 @@ class Writer:
                 if anchor is None:
                     text = place(text, wanted[shared:])
                 else:
-                    indent = "\n" + indentation(text, anchor[0])
+                    indent = gap + indentation(text, anchor[0])
                     text = replaced(text, anchor[1], anchor[1], "".join(indent + line for line in wanted[shared:]))
             for position in range(shared - 1, -1, -1):
                 text = replaced(text, *spans[low + position], wanted[position])
@@ -859,6 +862,7 @@ class Writer:
             spans,
             lambda item: item.source,
             lambda text, sources: text.rstrip("\n") + "\n\n" + "\n\n".join(sources) + "\n",
+            gap="\n\n",
         )
 
     def _write_calls(self, reading, wanted):
@@ -872,6 +876,9 @@ class Writer:
         def place(text, lines):
             return self._insert(self.read(text), lines)
 
+        kept = len(reading.calls)
+        if wanted[:kept] == reading.model.calls:
+            return self._append(reading, [render(call) for call in wanted[kept:]])
         return self._write_list(reading.text, reading.model.calls, wanted, spans, render, place)
 
     # Slots
@@ -906,11 +913,17 @@ class Writer:
 
     def _setter(self, reading, slot):
         name = self._family(reading)
-        how = FAMILIES[name].setters.get(slot)
+        family = FAMILIES[name]
+        how = family.setters.get(slot)
+        if self.kind != ROOM:
+            how = family.elsewhere.get(slot, how)
         if slot == "short" and self.kind != ROOM and how is not None and how.name == "set_brief":
             how = None  # Lima makes an object's short description out of its adjectives and ids
         if how is None:
-            self.fail(f"the {name} mudlib family has no setter for {slot}")
+            self.fail(f"the {name} mudlib family has no setter for {slot} of its {self.kind}s")
+        defined = reading.program.function(how.name) or self.reader.mudlib.declares(reading.model.inherits, how.name)
+        if defined is False:
+            self.fail(f"{slot} cannot be set: nothing this {self.kind} inherits defines {how.name}()")
         return how
 
     def _family(self, reading):
@@ -940,6 +953,18 @@ class Writer:
         if how.mode == LIST and len(site.call.arguments) > 1 and site.argument is None:
             how = Setter(how.slot, WORDS, how.name)  # Lima spells set_id("a", "b") where others pass an array
         return ", ".join(map(literal, arguments_for(how, wanted)))
+
+    def _append(self, reading, lines):
+        """Add statements at the end of the setup function."""
+        program = reading.program
+        text = reading.text
+        function = next(filter(None, map(program.function, reversed(SETUP_FUNCTIONS))), None)
+        if function is None or program.span(function.body) is None:
+            return self._insert(reading, lines)
+        end = program.span(function.body)[1] - 1
+        spans = [span for span in map(program.span, function.body[0]) if span]
+        indent = "\n" + (indentation(text, spans[-1][0]) if spans else "  ")
+        return text[:end].rstrip() + "".join(indent + line for line in lines) + "\n" + text[end:]
 
     def _insert(self, reading, lines):
         """Add statements after the last setter, or at the start of the setup function."""

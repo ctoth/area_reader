@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import os
 import re
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ import area_reader.dialects.ack
 import area_reader.dialects.circle
 import area_reader.dialects.coffeemud
 import area_reader.dialects.dsa
+import area_reader.dialects.fluffos
 import area_reader.dialects.godwars
 import area_reader.dialects.medievia
 import area_reader.dialects.merc
@@ -90,6 +92,15 @@ def _first_mobile_has_race(data):
     return following.endswith("~")
 
 
+def _is_lpc(path):
+    """Whether a file is LPC: any ``.lpc``, or a ``.c`` that inherits, which C cannot."""
+    if path.suffix == ".lpc":
+        return True
+    if path.suffix != ".c":
+        return False
+    return area_reader.dialects.fluffos.INHERIT.search(path.read_text(encoding="latin-1")) is not None
+
+
 def detect_area_type(area_file_path):
     path = Path(area_file_path)
     if path.is_dir():
@@ -104,7 +115,12 @@ def detect_area_type(area_file_path):
             if (world_root / "trg" / "index").is_file() or (world_root / "qst" / "index").is_file():
                 return area_reader.dialects.tba.TbaAreaFile
             return area_reader.dialects.circle.CircleAreaFile
+        if any(_is_lpc(Path(place, name)) for place, _folders, names in os.walk(path) for name in names):
+            return area_reader.dialects.fluffos.FluffosAreaFile
         raise ValueError(f"Could not detect area type for {path}")
+
+    if _is_lpc(path):
+        return area_reader.dialects.fluffos.FluffosAreaFile
 
     with path.open(mode="rt", encoding="latin-1") as area_file:
         data = area_file.read(SNIFF_SIZE)
@@ -165,6 +181,7 @@ DIALECTS = {
     "godwars": area_reader.dialects.godwars.GodWarsAreaFile,
     "swr": area_reader.dialects.swr.SwrAreaFile,
     "coffeemud": area_reader.dialects.coffeemud.CoffeeMudAreaFile,
+    "fluffos": area_reader.dialects.fluffos.FluffosAreaFile,
 }
 FALLBACK_DIALECTS = (
     area_reader.dialects.rom.RomAreaFile,

@@ -212,6 +212,28 @@ class Mudlib:
                 self._inherits[name] = tuple(inherited_names(tokens))
         return self._inherits[name]
 
+    def declares(self, names, function):
+        """Tell whether objects or those they inherit define a function; ``None`` when a source is missing."""
+        definition = re.compile(
+            rf"^(?![ \t]*(?:return|else)\b)(?:[ \t]*(?:[a-z_]\w*[ \t*]+)+)?{re.escape(function)}[ \t]*\(", re.MULTILINE
+        )
+        pending = list(names)
+        seen = set()
+        complete = True
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            path = self.source_file(name) if isinstance(name, str) else None
+            if path is None:
+                complete = False
+                continue
+            if definition.search(self.text(path)):
+                return True
+            pending.extend(self.inherits(name))
+        return False if complete else None
+
 
 def inherited_names(tokens):
     """Yield the object names of a file's plain ``inherit`` statements."""
