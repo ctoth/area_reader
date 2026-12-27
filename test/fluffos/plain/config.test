@@ -1,0 +1,5 @@
+name : Plain
+mudlib directory : ./lib
+include directories : /include
+global include file : <global.h>
+master file : /secure/master

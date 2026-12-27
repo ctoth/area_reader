@@ -1,0 +1,6 @@
+inherit "/std/base";
+
+void set_exits(mapping exits) {}
+void set_items(mapping items) {}
+void set_property(string name, mixed value) {}
+void reset() {}

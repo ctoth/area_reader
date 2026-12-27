@@ -1,0 +1,33 @@
+#include "harbor.h"
+
+inherit ROOM;
+
+/* The boat leaves from here. */
+void create() {
+  ::create();
+  set_property("light", 2);
+  set_short("the quay");
+  set_long(
+    "Ropes lie coiled along the quay. "
+    "The water is \"black\".\n");
+  set_exits(([
+    "north" : HARBOR "market",
+    "boat" : "/domains/island/beach",  // not built yet
+  ]));
+  set_items(([
+    ({ "rope", "ropes" }) : "They are wet.",
+    "water" : (: this_object()->look_water :),
+  ]));
+  if (query_night())
+    set_property("light", 0);
+}
+
+string look_water() {
+  return "It moves.";
+}
+
+void reset() {
+  ::reset();
+  if (!present("sailor"))
+    new(NPC "sailor")->move(this_object());
+}

@@ -22,6 +22,7 @@ very easy to do things like render the entire tree of objects out as JSON or sim
 | tbaMUD | `TbaAreaFile` | `dumps()` / `write()` | indexed world tree (`zon`/`trg`/`wld`/`mob`/`obj`/`shp`/`qst`) directory |
 | Medievia | `MedieviaAreaFile` | `dumps()` / `write()` | game tree with monolithic `lib/medievia.*` files and per-zone `lib/wld` room files |
 | CoffeeMud | `CoffeeMudAreaFile` | `dumps()` / `write()` | `.cmare` XML export (areas, item/mob catalogs, nested boardable areas) |
+| FluffOS | `FluffosAreaFile` | `dumps()` / `write()` | directory of LPC programs (`.lpc` or `.c`) inside a mudlib, or one such file |
 
 ## Example usage
 
@@ -143,6 +144,48 @@ escaped once at the document boundary, including nested boardable areas. Typed
 field edits are authoritative over the read-side `raw_text` and `raw_data`
 views. The six upstream example and skill catalogs have semantic and canonical
 fixed points and are accepted by CoffeeMud's native MOB/item loaders.
+
+### FluffOS
+
+A FluffOS area is a directory of LPC programs. `FluffosAreaFile` preprocesses
+and parses each file as the driver does, follows what its `create()`, `setup()`
+and `reset()` functions do, and reads the result as rooms, monsters, items and
+other programs, keyed by object name. Give it a directory or a single file:
+
+```python
+>>> import area_reader
+>>> praxis = area_reader.FluffosAreaFile('lib/domains/Praxis')
+>>> praxis.load_sections()
+>>> hall = praxis.area.rooms['/domains/Praxis/hall5']
+>>> hall.exits[0].direction, hall.exits[0].destination
+('east', '/domains/Praxis/inn109')
+>>> hall.exits[0].destination = '/domains/Praxis/square'
+>>> praxis.write('edited-praxis')
+```
+
+The driver defines no functions for describing rooms; each mudlib has its own.
+These families' are known: Dead Souls (`SetShort`, `SetExits`, `SetInventory`),
+Nightmare 3 (`set_short`, `set_exits`, `set_items`), Nightmare Residuum
+(`set_looks`, `set_reset`), Lima (`set_brief`, `set_objects`), Discworld
+(`add_exit`, `add_item`) and ES2 with its descendants (`set("short", ...)`).
+Every other call an object makes while it is set up is kept in `calls` with its
+arguments and the condition it depends on, and the source of each function is
+in `functions`. Values that only a running game knows are `LpcExpression`s
+holding their code.
+
+- The mudlib around the area is found by its configuration file, or by its
+  include directory; its headers say what names like `ROOM` stand for. Pass
+  `mudlib=` a mudlib directory or a FluffOS configuration file to name it.
+- `dumps()` returns one file's text, or a directory's texts by relative path.
+  Files that were not changed come back byte for byte. A change rewrites only
+  the setter call that states the changed fact (one new exit rewrites the call
+  that lists the exits), is read back, and raises `NativeWriteError` when it
+  would not read as asked: when the code comes from a
+  macro, for example, or when the object inherits no function that sets the fact.
+- Files that are not valid LPC are listed in `area.failures` and written back
+  as they were.
+- Rooms that exist only while the game runs, such as those of a virtual server,
+  are not in the files and so not in the area; neither are `.o` save files.
 
 ## Writing new areas
 

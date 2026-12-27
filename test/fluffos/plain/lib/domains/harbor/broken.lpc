@@ -1,0 +1,4 @@
+inherit ROOM;
+
+void create() {
+  set_short("half a room"
