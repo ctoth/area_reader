@@ -352,7 +352,7 @@ class Evaluator:
             self.assign(node, program)
         elif kind == "postfix" or (kind == "unary" and node[0] in ("++", "--", "ref")):
             if node[1].kind == "name":
-                self.forget(node[1][0])
+                self.step(node, node[1][0])
         elif kind in ("cast", "unary"):
             self.effect(node[1], program, None)
         elif kind == "binary":
@@ -396,6 +396,21 @@ class Evaluator:
                 value = LpcExpression(name)
         scope = self.frame if name in self.frame or name not in self.globals else self.globals
         scope[name] = value
+
+    def step(self, node, name):
+        """Run ``name++`` or ``name--``.
+
+        A variable that no file read here declares belongs to a library object.
+        Library rooms count nested ``create()`` calls in one, so that only the
+        outermost calls ``setup()``; like every variable of an object it starts at 0.
+        """
+        operator = next(part for part in node.parts if isinstance(part, str))
+        scope = self.frame if name in self.frame else self.globals
+        value = scope.get(name, 0)
+        if operator in ("++", "--") and isinstance(value, (int, float)):
+            scope[name] = value + (1 if operator == "++" else -1)
+        else:
+            self.forget(name)
 
     def lookup(self, name):
         value = self.frame.get(name, self.globals.get(name))

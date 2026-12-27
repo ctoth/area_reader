@@ -14,7 +14,7 @@ Done = planned, implemented, PR opened, CI green, merged to master in
   `fluffos-lima`, `fluffos-nightmare3`, `fluffos-lpc-test`, `fluffos-xkx100`,
   `nightmare-residuum`, `DikuMud-to-Dead-Souls-Port`; `discworld-mudlib` is
   readable through `git show` only; `oxidus-mudlib` is not usable on Windows.
-- Lexer, parser, evaluator, reader and writer work on four mudlib families; the checklist says what is open.
+- Lexer, parser, evaluator, reader and writer work on six mudlib families; the checklist says what is open.
 - The check scripts (`corpus.py`, `areas.py`, `prof.py`, `edits.py`) are in the session scratchpad, not the repo.
 
 Plan: "Plase plan, implement, pr and merge full FluffOS support"
@@ -25,8 +25,8 @@ Plan: "Plase plan, implement, pr and merge full FluffOS support"
 - [x] Include paths and speed. `python prof.py ~/src/fluffos-lima/lib/domains/std/attic`. Done when Residuum's exits resolve and Lima std reads in a few seconds. | Evidence: 369 of 373 Residuum exits lead to a file of the mudlib; Lima std reads in 2 s.
 - [x] Edits read back the same in every family. `python edits.py`. Done when changing each field of real objects either round-trips or raises NativeWriteError, with no other error. | Evidence: 25 objects in each of 5 areas, every field: no other error.
 - [x] Compare with the driver. `docker run ghcr.io/fluffos/fluffos:master lpcc --tokens --json`. Done when token streams of real files match and written files compile. | Evidence: 49 of 50 Nightmare 3 and 27 of 27 Dead Souls token streams equal (the other file has a stray `#`, which the driver calls an invalid token too); 353 and 233 edited objects compiled with no new failure. Lima does not boot on the stock image.
-- [ ] CLI `--type fluffos` and detection, `area_reader/cli.py`, exports, README. `uv run --frozen --extra test pytest test_cli.py`. Done when files and directories are detected.
-- [ ] Tests with real mudlib files, `test_fluffos.py`, `test_lpc.py`. `uv run --frozen --extra test pytest test_fluffos.py test_lpc.py`. Done when green.
+- [x] CLI `--type fluffos` and detection, `area_reader/cli.py`, exports, README. `uv run --frozen --extra test pytest test_cli.py`. Done when files and directories are detected. | Evidence: test_cli.py and the detection tests in test_fluffos.py pass.
+- [x] Tests with real mudlib files, `test_fluffos.py`, `test_lpc.py`. `uv run --frozen --extra test pytest test_fluffos.py test_lpc.py`. Done when green. | Evidence: both files pass locally.
 - [ ] Push, open the PR, `gh pr checks <n> --watch`. Done when CI is green on 3.10 to 3.13.
 - [ ] Merge the PR and remove the worktree. `gh pr view <n> --json state`. Done when GitHub shows MERGED.
 
@@ -53,6 +53,12 @@ Plan: "Plase plan, implement, pr and merge full FluffOS support"
   function than an item's `SetShort(text)`. Programs keep their setup calls.
 
 ## Surprises
+
+- Discworld area rooms run `setup()` from `create()` under a counter that the
+  library declares (`do_setup++; ::create(); do_setup--; if (!do_setup) ...`).
+  The evaluator counts such a variable from 0.
+- Discworld's `d/learning/help_topics/error_messages` holds files that are
+  wrong on purpose; they show up as failures and should.
 
 - FluffOS sources use `.lpc` as well as `.c`; several mudlibs have no `.c` at all.
 - Turning off git's Windows filename protection to check out Oxidus was denied

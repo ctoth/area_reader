@@ -146,6 +146,20 @@ def test_setup_calls_have_values_and_conditions():
     ]
 
 
+def test_a_library_counter_starts_at_zero():
+    before = 'void setup() { set_short("in"); }'
+
+    calls = setup_calls("do_setup++; ::create(); do_setup--; if (!do_setup) this_object()->setup();", before)
+
+    assert calls == [("set_short", ["in"], None)]
+
+
+def test_a_variable_changed_in_a_loop_is_not_known():
+    calls = setup_calls("int i; while (busy()) i++; set_light(i);")
+
+    assert calls[-1] == ("set_light", [LpcExpression("i")], None)
+
+
 def test_a_value_only_the_running_game_knows_stays_code():
     calls = setup_calls("set_owner(this_player()->query_name());")
 

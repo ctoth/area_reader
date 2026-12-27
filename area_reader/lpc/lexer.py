@@ -396,7 +396,7 @@ class Preprocessor:
         elif word == "error":
             raise LpcSyntaxError(f"#error {rest.strip()}", filename, line)
         elif word not in ("pragma", "warn", "echo", "line") and not (word or "").isdigit():
-            raise LpcSyntaxError(f"Unrecognised # directive {word!r}", filename, line)
+            raise LpcSyntaxError(f"Unrecognised directive {logical.strip()!r}", filename, line)
 
     def _define(self, rest, filename, line):
         match = DEFINE.match(rest)
